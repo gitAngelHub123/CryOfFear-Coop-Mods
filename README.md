@@ -28,3 +28,9 @@ No game files are distributed: the changes to the game's own DLLs are applied as
 (`instalador/parche_*.txt`) to the player's own files, after checking the exact version.
 
 Each folder has the source of its mod in `src/`. Built with MinGW (i686) and Metamod-P.
+
+### Third-party components
+- **Metamod-P** v1.21p109 (GPL): official Windows build from [Bots-United/metamod-p](https://github.com/Bots-United/metamod-p/releases/tag/v1.21p109), unmodified. Source code is available there.
+- **Steamworks API** (`steam_api64.dll`) by Valve, redistributed under the Steamworks SDK terms.
+
+Executables are built with MinGW (i686/x86_64) and include version information (`instalador/recursos/*.rc`).
