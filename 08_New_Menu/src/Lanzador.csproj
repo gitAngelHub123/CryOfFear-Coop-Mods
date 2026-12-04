@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net35</TargetFramework>
+    <PlatformTarget>x86</PlatformTarget>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>CoFLanzador</AssemblyName>
+    <RootNamespace>CoFLanzador</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <Version>0.1.0</Version>
+    <Copyright>© Angel</Copyright>
+    <GenerateResourceUsePreserializedResources>false</GenerateResourceUsePreserializedResources>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <EmbeddedResource Include="fuentes/SpecialElite-Regular.ttf" LogicalName="SpecialElite.ttf" />
+    <EmbeddedResource Include="fuentes/inter/extras/ttf/Inter-Regular.ttf" LogicalName="Inter-Regular.ttf" />
+    <EmbeddedResource Include="fuentes/inter/extras/ttf/Inter-SemiBold.ttf" LogicalName="Inter-SemiBold.ttf" />
+  </ItemGroup>
+</Project>
