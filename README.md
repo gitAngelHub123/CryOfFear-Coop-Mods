@@ -1,18 +1,17 @@
 # Cry of Fear Co-op Mods
 
-Nine mods for **Cry of Fear** co-op by Angel (Chile). Each one works on its own; install as many as you like, or get the Complete Pack.
+Eight mods for **Cry of Fear** co-op by Angel (Chile). Each one works on its own; install as many as you like, or get the Complete Pack.
 
 | # | Mod | What it does | Download |
 |---|-----|--------------|----------|
-| 1 | Better Servers | In-game online server browser (map, players, lock, connection bars). No port forwarding. | [zip](https://github.com/gitAngelHub123/CryOfFear-Coop-Mods/releases/download/v1.0.0/CoF_Better_Servers_v1.0.0.zip) |
-| 2 | Steam Link | Invite Steam friends from the co-op lobby; in-game "X invites you" with ACCEPT. | [zip](https://github.com/gitAngelHub123/CryOfFear-Coop-Mods/releases/download/v1.0.0/CoF_Steam_Link_Join_and_Invite_v1.0.0.zip) |
-| 3 | Item Glow | Soft glow over ammo, syringes, weapons and items on the ground. | [zip](https://github.com/gitAngelHub123/CryOfFear-Coop-Mods/releases/download/v1.0.0/CoF_Item_Glow_v1.0.0.zip) |
-| 4 | Co-op Bots | Bots that follow, loot, fight and revive. Add/remove them from the lobby. | [zip](https://github.com/gitAngelHub123/CryOfFear-Coop-Mods/releases/download/v1.0.0/CoF_Co-op_Bots_v1.0.0.zip) |
-| 5 | Double Ammo | Double ammo pickups in co-op, story-mode ammo caps, donator weapons replaced. | [zip](https://github.com/gitAngelHub123/CryOfFear-Coop-Mods/releases/download/v1.0.0/CoF_Double_Ammo_Co-op_v1.0.0.zip) |
+| 1 | Better Servers | In-game online server browser (map, players, lock, connection bars). No port forwarding. | [zip](https://github.com/gitAngelHub123/CryOfFear-Coop-Mods/releases/download/v1.0.1/CoF_Better_Servers_v1.0.1.zip) |
+| 2 | Steam Link | Invite Steam friends from the co-op lobby; in-game "X invites you" with ACCEPT. | [zip](https://github.com/gitAngelHub123/CryOfFear-Coop-Mods/releases/download/v1.0.1/CoF_Steam_Link_Join_and_Invite_v1.0.1.zip) |
+| 3 | Item Glow | Soft glow over ammo, syringes, weapons and items on the ground. | [zip](https://github.com/gitAngelHub123/CryOfFear-Coop-Mods/releases/download/v1.0.1/CoF_Item_Glow_v1.0.1.zip) |
+| 4 | Co-op Bots | Bots that follow, loot, fight and revive. Add/remove them from the lobby. | [zip](https://github.com/gitAngelHub123/CryOfFear-Coop-Mods/releases/download/v1.0.1/CoF_Co-op_Bots_v1.0.1.zip) |
 | 6 | Friendly Fire | Your shots hurt teammates (never below 1 HP from a teammate). | [zip](https://github.com/gitAngelHub123/CryOfFear-Coop-Mods/releases/download/v1.0.0/CoF_Friendly_Fire_v1.0.0.zip) |
 | 7 | More Stamina | Run longer before getting tired. | [zip](https://github.com/gitAngelHub123/CryOfFear-Coop-Mods/releases/download/v1.0.0/CoF_More_Stamina_v1.0.0.zip) |
-| 8 | New Menu & Launcher | Redesigned menu, launcher and options in 7 languages. | [zip](https://github.com/gitAngelHub123/CryOfFear-Coop-Mods/releases/download/v1.0.0/CoF_New_Menu_and_Launcher_7_languages_v1.0.0.zip) |
-| 9 | Complete Pack | All of the above. | [zip](https://github.com/gitAngelHub123/CryOfFear-Coop-Mods/releases/download/v1.0.0/Cry_of_Fear_Co-op_Complete_Pack_v1.0.0.zip) |
+| 8 | New Menu & Launcher | Redesigned menu, launcher and options in 7 languages. | [zip](https://github.com/gitAngelHub123/CryOfFear-Coop-Mods/releases/download/v1.0.1/CoF_New_Menu_and_Launcher_7_languages_v1.0.1.zip) |
+| 9 | Complete Pack | All of the above in one download. | [zip](https://github.com/gitAngelHub123/CryOfFear-Coop-Mods/releases/download/v1.0.1/Cry_of_Fear_Co-op_Complete_Pack_v1.0.1.zip) |
 
 **Downloads:** click the *zip* link of the mod you want in the table above (or see *Releases*). You only need that one zip.
 

@@ -6,7 +6,7 @@ typedef struct { char id[24]; wchar_t nombre[64], anfitrion[48], mapa[48], pais[
 static SalaRed salas[64]; static int n_salas, sel = -1, desde, buscando; static DWORD t_buscar;
 static wchar_t busqueda[48], clave_txt[48]; static int campo;   // 0 ninguno, 1 búsqueda, 2 contraseña
 static int nav_estado;   // 0 lista, 1 pide contraseña, 2 conectando, 3 te invitaron
-static char clave_envio[64]; static wchar_t nav_msg[128]; static DWORD nav_msg_hasta;
+static char clave_envio[64], clave_ultima[64]; static wchar_t nav_msg[128]; static DWORD nav_msg_hasta;
 static FILETIME lista_ft; static HFONT letra_t; static GLuint listas_t; static HGLRC ctx_t;
 static int rueda;   // movimientos de la rueda pendientes
 static PROCESS_INFORMATION red_proc;
@@ -204,7 +204,7 @@ static void revisar_unir(void)
         soy_invitado = 1; soy_invitado_t = GetTickCount();   // las luces del invitado se activan solo desde aquí
         poner_nombre_steam();
         char c[160]; snprintf(c, sizeof c, "password \"%s\"\nconnect 127.0.0.1:27016\n", clave_envio);
-        consola(c); clave_envio[0] = 0; cerrar_navegador(); logf_("conectando por %s", "Steam");
+        consola(c); strncpy(clave_ultima, clave_envio, 63); clave_envio[0] = 0; cerrar_navegador(); logf_("conectando por %s", "Steam");
     } else {
         nav_estado = 0; wcscpy(nav_msg, TX(L"No se pudo conectar con esa sala", L"Could not connect to that room")); nav_msg_hasta = GetTickCount() + 4000;
     }

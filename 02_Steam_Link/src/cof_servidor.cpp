@@ -154,6 +154,13 @@ static void StartFrame()
 static DLL_FUNCTIONS funcs;
 static DLL_FUNCTIONS funcs_post;
 C_DLLEXPORT int GetEntityAPI2_Post(DLL_FUNCTIONS *t, int *) { memset(&funcs_post, 0, sizeof funcs_post); funcs_post.pfnServerActivate = ServerActivate_Post; funcs_post.pfnClientPutInServer = ClientPutInServer_Post; memcpy(t, &funcs_post, sizeof funcs_post); return TRUE; }
-C_DLLEXPORT int GetEntityAPI2(DLL_FUNCTIONS *t, int *) { memset(&funcs, 0, sizeof funcs); funcs.pfnStartFrame = StartFrame; funcs.pfnClientConnect = ClientConnect; funcs.pfnSpawn = Spawn_pre; memcpy(t, &funcs, sizeof funcs); return TRUE; }
+// Vigía: hora de cada salida de un jugador (para cruzarla con cof_vigia.log del invitado)
+static void ClientDisconnect_pre(edict_t *e)
+{
+    SYSTEMTIME st; GetLocalTime(&st); char l[160];
+    snprintf(l, sizeof l, "%02d:%02d:%02d SALE %s (mapa %s)", st.wHour, st.wMinute, st.wSecond, e && e->v.netname ? STRING(e->v.netname) : "?", STRING(gpGlobals->mapname));
+    registro("%s", l, 0); RETURN_META(MRES_IGNORED);
+}
+C_DLLEXPORT int GetEntityAPI2(DLL_FUNCTIONS *t, int *) { memset(&funcs, 0, sizeof funcs); funcs.pfnClientDisconnect = ClientDisconnect_pre; funcs.pfnStartFrame = StartFrame; funcs.pfnClientConnect = ClientConnect; funcs.pfnSpawn = Spawn_pre; memcpy(t, &funcs, sizeof funcs); return TRUE; }
 static void al_cargar() { registro("cargado%s"); }
 COF_METAMOD(GetEntityAPI2, GetEntityAPI2_Post)
