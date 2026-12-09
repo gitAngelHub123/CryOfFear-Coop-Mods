@@ -1,0 +1,10 @@
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/out_Uninstall/Uninstall.exe.config
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/out_Uninstall/Uninstall.exe
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/out_Uninstall/Uninstall.pdb
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/obj_Uninstall/Release/net35/Uninstall.GeneratedMSBuildEditorConfig.editorconfig
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/obj_Uninstall/Release/net35/Uninstall.AssemblyInfoInputs.cache
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/obj_Uninstall/Release/net35/Uninstall.AssemblyInfo.cs
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/obj_Uninstall/Release/net35/Uninstall.csproj.CoreCompileInputs.cache
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/obj_Uninstall/Release/net35/Uninstall.sourcelink.json
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/obj_Uninstall/Release/net35/Uninstall.exe
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/obj_Uninstall/Release/net35/Uninstall.pdb

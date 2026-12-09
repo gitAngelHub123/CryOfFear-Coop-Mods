@@ -63,8 +63,9 @@ static bool es_jugador(edict_t *p) { return p && !p->free && (BANDERAS(p) & FL_C
 
 // ---- Arranque estándar de Metamod: cada programa define Plugin_info, los ganchos y al_cargar() ----
 static void al_cargar();
+#include "nombres_hl.h"
 #define COF_METAMOD(GET_API, GET_API_POST)                                                                   \
-    static META_FUNCTIONS tabla_meta = { nullptr, nullptr, GET_API, GET_API_POST, nullptr, nullptr, nullptr, nullptr }; \
+    static META_FUNCTIONS tabla_meta = { nullptr, nullptr, GET_API, GET_API_POST, nullptr, nullptr, cof_GetEngineFunctions, nullptr }; \
     C_DLLEXPORT int Meta_Query(char *, plugin_info_t **pinfo, mutil_funcs_t *mutil) { *pinfo = &Plugin_info; gpMetaUtilFuncs = mutil; return TRUE; } \
     C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME, META_FUNCTIONS *t, meta_globals_t *mg, gamedll_funcs_t *gd) \
     { gpMetaGlobals = mg; gpGamedllFuncs = gd; memcpy(t, &tabla_meta, sizeof(META_FUNCTIONS)); al_cargar(); return TRUE; } \

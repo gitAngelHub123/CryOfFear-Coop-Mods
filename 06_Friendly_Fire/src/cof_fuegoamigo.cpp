@@ -33,9 +33,15 @@ static void revisar_fuego_amigo(edict_t *anf, int i)
     }
 }
 
+static bool activo_(const char *n) { cvar_t *c = (*g_engfuncs.pfnCVarGetPointer)(n); return !c || c->value != 0; }   // interruptor de Opciones > Avanzado (si no existe: encendido)
 static void StartFrame()
 {
-    if (es_cooperativo()) {
+    static bool lo_puse;
+    if (es_cooperativo() && !activo_("cof_coop_fuegoamigo")) {   // apagado: devolver el fuego amigo del juego
+        if (lo_puse) { (*g_engfuncs.pfnCVarSetFloat)("mp_friendlyfire", 0); lo_puse = false; }
+        RETURN_META(MRES_IGNORED);
+    }
+    if (es_cooperativo()) { lo_puse = true;
         if ((*g_engfuncs.pfnCVarGetFloat)("mp_friendlyfire") == 0) (*g_engfuncs.pfnCVarSetFloat)("mp_friendlyfire", 1);
         for (int i = 1; i <= gpGlobals->maxClients; i++) {
             edict_t *p = INDEXENT(i);

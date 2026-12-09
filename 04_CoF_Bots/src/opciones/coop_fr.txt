@@ -1,0 +1,44 @@
+
+	"cof_coop_bots"
+	{
+		"Coop: bots"
+		{
+			LIST
+			"Non" "0"
+			"Oui" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_estamina"
+	{
+		"Coop: endurance"
+		{
+			LIST
+			"Non" "0"
+			"Oui" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_halos"
+	{
+		"Coop: halos sur les objets"
+		{
+			LIST
+			"Non" "0"
+			"Oui" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_fuegoamigo"
+	{
+		"Coop: tir allié"
+		{
+			LIST
+			"Non" "0"
+			"Oui" "1"
+		}
+		{ "1" }
+	}

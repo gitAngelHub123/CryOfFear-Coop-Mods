@@ -43,6 +43,9 @@ FN(PonerDato, int, (void *, uint64_t, const char *, const char *)) FN(SalirSala,
 FN(FiltroTexto, void, (void *, const char *, const char *, int)) FN(FiltroDistancia, void, (void *, int))
 FN(FiltroCantidad, void, (void *, int)) FN(LimiteSala, int, (void *, uint64_t, int)) FN(SalaAbierta, int, (void *, uint64_t, int))
 FN(Pais, const char *, (void *))
+FN(HoraSteam, uint32_t, (void *))
+FN(ConfigGlobal, int, (void *, int, int32_t))
+FN(InfoSesion, int, (void *, const Identity *, void *, void *))
 FN(MiUbicacion, float, (void *, UbicacionPing *)) FN(UbicacionTexto, void, (void *, const UbicacionPing *, char *, int))
 FN(LeerUbicacion, int, (void *, const char *, UbicacionPing *)) FN(PingDesdeAqui, int, (void *, const UbicacionPing *))
 FN(Rich, int, (void *, const char *, const char *)) FN(MiNombre, const char *, (void *)) FN(MiId, uint64_t, (void *))
@@ -97,6 +100,15 @@ static int leer_anfitrion(Anfitrion *a)
         else if (!strcmp(l, "mapa")) strncpy(a->mapa, v, 63);
     }
     fclose(f);
+    /* Sala fantasma: si el servidor dejó de escribir (volviste al menú, se cerró el mapa) el archivo
+       queda con activo=1 para siempre. Solo vale si se actualizó en los últimos 8 s. */
+    WIN32_FILE_ATTRIBUTE_DATA fa;
+    if (GetFileAttributesExA("anfitrion.txt", GetFileExInfoStandard, &fa)) {
+        FILETIME ahora; GetSystemTimeAsFileTime(&ahora);
+        ULONGLONG t1 = ((ULONGLONG)fa.ftLastWriteTime.dwHighDateTime << 32) | fa.ftLastWriteTime.dwLowDateTime;
+        ULONGLONG t2 = ((ULONGLONG)ahora.dwHighDateTime << 32) | ahora.dwLowDateTime;
+        if (t2 > t1 && t2 - t1 > 80000000ULL) a->activo = 0;
+    }
     return 1;
 }
 
@@ -133,6 +145,14 @@ int main(int argc, char **argv)
     friends = ((f_iface)sym(h, "SteamAPI_SteamFriends_v017"))();
     nutils = ((f_iface)sym(h, "SteamAPI_SteamNetworkingUtils_SteamAPI_v004"))();
     msgs = ((f_iface)sym(h, "SteamAPI_SteamNetworkingMessages_SteamAPI_v002"))();
+    ConfigGlobal = sym(h, "SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValueInt32");
+    InfoSesion = sym(h, "SteamAPI_ISteamNetworkingMessages_GetSessionConnectionInfo");
+    /* Conexión DIRECTA entre jugadores (ICE) cuando se puede; la retransmisión de Steam queda de respaldo.
+       104 = P2P_Transport_ICE_Enable (0x7fffffff = todas las rutas), 105 = SDR_Penalty (ms extra a la retransmisión) */
+    if (ConfigGlobal && nutils) {
+        int a = ConfigGlobal(nutils, 104, 0x7fffffff), b = ConfigGlobal(nutils, 105, 40);
+        char t[80]; snprintf(t, sizeof t, "conexión directa: %s", a && b ? "activada" : "no disponible"); logf_("%s", t);
+    }
     mm = ((f_iface)sym(h, "SteamAPI_SteamMatchmaking_v009"))();
     utils = ((f_iface)sym(h, "SteamAPI_SteamUtils_v010"))();
     Send = sym(h, "SteamAPI_ISteamNetworkingMessages_SendMessageToUser"); Recv = sym(h, "SteamAPI_ISteamNetworkingMessages_ReceiveMessagesOnChannel");
@@ -144,7 +164,7 @@ int main(int argc, char **argv)
     FiltroDistancia = sym(h, "SteamAPI_ISteamMatchmaking_AddRequestLobbyListDistanceFilter");
     FiltroCantidad = sym(h, "SteamAPI_ISteamMatchmaking_AddRequestLobbyListResultCountFilter");
     LimiteSala = sym(h, "SteamAPI_ISteamMatchmaking_SetLobbyMemberLimit"); SalaAbierta = sym(h, "SteamAPI_ISteamMatchmaking_SetLobbyJoinable");
-    Pais = sym(h, "SteamAPI_ISteamUtils_GetIPCountry");
+    Pais = sym(h, "SteamAPI_ISteamUtils_GetIPCountry"); HoraSteam = sym(h, "SteamAPI_ISteamUtils_GetServerRealTime");
     MiUbicacion = sym(h, "SteamAPI_ISteamNetworkingUtils_GetLocalPingLocation");
     UbicacionTexto = sym(h, "SteamAPI_ISteamNetworkingUtils_ConvertPingLocationToString");
     LeerUbicacion = sym(h, "SteamAPI_ISteamNetworkingUtils_ParsePingLocationString");
@@ -160,7 +180,7 @@ int main(int argc, char **argv)
     const char *mi_pais = Pais(utils);
     logf_("cuenta %s (%llu), país %s", MiNombre(friends), (unsigned long long)yo, mi_pais);
     { char e[300]; snprintf(e, sizeof e, "ok\npais=%s\nnombre=%s\n", mi_pais, MiNombre(friends)); escribir("estado.txt", e); }
-    DeleteFileA("pedido.txt"); DeleteFileA("unir.txt");
+    DeleteFileA("pedido.txt"); DeleteFileA("unir.txt"); DeleteFileA("anfitrion.txt");
 
     uint64_t sala = 0, llamada_crear = 0, llamada_lista = 0; DWORD t_publicar = 0;
     int pedido = 0; uint64_t destino = 0; SOCKET local = INVALID_SOCKET; struct sockaddr_in juego = {0}; int hay_juego = 0;
@@ -187,19 +207,23 @@ int main(int argc, char **argv)
                     llamada_crear = 0;
                 } else if (ll->llamada == llamada_lista && ResultadoLlamada(pipe, ll->llamada, res, sizeof res, ll->idcb, &fallo)) {
                     int n = fallo ? 0 : (int)*(uint32_t *)res; llamada_lista = 0;
-                    static char lista[64 * 400]; int p = snprintf(lista, sizeof lista, "salas=%d\n", n);
+                    static char lista[64 * 400]; int p = 0, saltadas = 0, filas = 0; static char cuerpo[64 * 400]; cuerpo[0] = 0;
                     for (int i = 0; i < n && i < MAX_SALAS; i++) {
                         uint64_t s = SalaN(mm, i);
+                        { const char *lt = DatoSala(mm, s, "latido"); uint32_t ah = HoraSteam ? HoraSteam(utils) : 0;
+                          uint32_t t = lt && *lt ? (uint32_t)strtoul(lt, NULL, 10) : 0;
+                          if (ah && (!t || ah - t > 60)) { saltadas++; continue; } }
                         const char *pais = DatoSala(mm, s, "pais"), *ubi = DatoSala(mm, s, "ping");
                         int ms = -1; UbicacionPing u; if (ubi && *ubi && LeerUbicacion(nutils, ubi, &u)) ms = PingDesdeAqui(nutils, &u);
                         int barras = !strcmp(pais, mi_pais) ? 4 : ms < 0 ? 2 : ms < 90 ? 3 : ms < 170 ? 2 : 1;
-                        p += snprintf(lista + p, sizeof lista - p, "%llu\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%s\n",
+                        filas++; p += snprintf(cuerpo + p, sizeof cuerpo - p, "%llu\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%s\n",
                             (unsigned long long)s, DatoSala(mm, s, "nombre"), DatoSala(mm, s, "anfitrion"), DatoSala(mm, s, "mapa"),
                             DatoSala(mm, s, "humanos"), DatoSala(mm, s, "bots"), DatoSala(mm, s, "clave"), pais, barras, ms, DatoSala(mm, s, "espera"));
-                        if (p > (int)sizeof lista - 500) break;
+                        if (p > (int)sizeof cuerpo - 500) break;
                     }
+                    snprintf(lista, sizeof lista, "salas=%d\n%s", filas, cuerpo);
                     escribir("lista.txt", lista);
-                    logf_("lista: %d salas", n);
+                    { char t[96]; snprintf(t, sizeof t, "lista: %d salas (%d sin latido, ocultas)", filas, saltadas); logf_("%s", t); }
                 }
             } else if (cb.id == 503) {                 /* LobbyInvite_t: un amigo te invita a su sala */
                 uint64_t quien = *(uint64_t *)cb.param, sl = *(uint64_t *)(cb.param + 8);
@@ -275,6 +299,7 @@ int main(int argc, char **argv)
                 PonerDato(mm, sala, "clave", a.clave ? "1" : "0"); PonerDato(mm, sala, "espera", a.espera ? "1" : "0");
                 PonerDato(mm, sala, "pais", mi_pais); PonerDato(mm, sala, "ping", ubi);
                 snprintf(v, sizeof v, "%llu", (unsigned long long)yo); PonerDato(mm, sala, "steamid", v);
+                snprintf(v, sizeof v, "%u", HoraSteam ? HoraSteam(utils) : 0); PonerDato(mm, sala, "latido", v);
                 SalaAbierta(mm, sala, a.humanos + a.bots < MAX_PUESTOS);   /* llena: ya no aparece para unirse */
                 char con[64]; snprintf(con, sizeof con, "+cofred %llu", (unsigned long long)yo);
                 Rich(friends, "connect", con); Rich(friends, "status", "Cry of Fear: partida cooperativa");
@@ -305,6 +330,20 @@ int main(int argc, char **argv)
                 juego = de; hay_juego = 1; Send(msgs, &id, buf, r, 0 | 32, 0); dl = sizeof de;
             }
         }
+        { static DWORD t_ruta; if (InfoSesion && GetTickCount() - t_ruta > 15000) { t_ruta = GetTickCount();
+            uint64_t ids[34]; int n_ids = 0;
+            for (int i = 0; i < npeers && n_ids < 33; i++) ids[n_ids++] = peers[i].id;
+            if (destino) ids[n_ids++] = destino;
+            for (int i = 0; i < n_ids; i++) {
+                Identity id = ident(ids[i]); static uint8_t info[1024], rt[256];
+                memset(info, 0, sizeof info); memset(rt, 0, sizeof rt);
+                if (InfoSesion(msgs, &id, info, rt) > 0) {
+                    int ping = *(int *)(rt + 4);
+                    char t[160]; snprintf(t, sizeof t, "conexión con %llu: ping %d ms", (unsigned long long)ids[i], ping);
+                    logf_("%s", t);
+                }
+            }
+        } }
         Sleep(1);
     }
     if (sala) SalirSala(mm, sala);

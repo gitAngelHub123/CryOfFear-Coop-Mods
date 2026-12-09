@@ -1,0 +1,44 @@
+
+	"cof_coop_bots"
+	{
+		"Samarbete: bottar"
+		{
+			LIST
+			"Nej" "0"
+			"Ja" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_estamina"
+	{
+		"Samarbete: uthållighet"
+		{
+			LIST
+			"Nej" "0"
+			"Ja" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_halos"
+	{
+		"Samarbete: glöd på föremål"
+		{
+			LIST
+			"Nej" "0"
+			"Ja" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_fuegoamigo"
+	{
+		"Samarbete: vänlig eld"
+		{
+			LIST
+			"Nej" "0"
+			"Ja" "1"
+		}
+		{ "1" }
+	}

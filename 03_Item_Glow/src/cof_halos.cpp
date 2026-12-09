@@ -136,8 +136,10 @@ static void galeria(edict_t *anf)
     registro("galeria: foto %s", gal_mod[k], k + 1);
 }
 
+static bool activo_(const char *n) { cvar_t *c = (*g_engfuncs.pfnCVarGetPointer)(n); return !c || c->value != 0; }   // interruptor de Opciones > Avanzado (si no existe: encendido)
 static void StartFrame()
 {
+    if (!activo_("cof_coop_halos")) RETURN_META(MRES_IGNORED);
     // Brillo suave en munición y jeringas tiradas (cada 2 s, para incluir lo que cae al suelo)
     static float brillo_t;
     if ((gpGlobals->time < brillo_t || gpGlobals->time - brillo_t > 0.5f)) {

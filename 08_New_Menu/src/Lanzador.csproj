@@ -8,15 +8,17 @@
     <RootNamespace>CoFLanzador</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <Version>0.1.0</Version>
-    <Copyright>© Angel</Copyright>
+    <Version>1.1.0</Version>
+    <Company>Angel (Chile)</Company>
+    <Product>Cry of Fear Co-op Mods</Product>
+    <AssemblyTitle>Cry of Fear launcher (co-op mods)</AssemblyTitle>
+    <Description>Launcher for Cry of Fear: resolution, language and Story/Co-op mode. Source: github.com/gitAngelHub123/CryOfFear-Coop-Mods</Description>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Copyright>(c) 2026 Angel</Copyright>
     <GenerateResourceUsePreserializedResources>false</GenerateResourceUsePreserializedResources>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
-    <EmbeddedResource Include="fuentes/SpecialElite-Regular.ttf" LogicalName="SpecialElite.ttf" />
-    <EmbeddedResource Include="fuentes/inter/extras/ttf/Inter-Regular.ttf" LogicalName="Inter-Regular.ttf" />
-    <EmbeddedResource Include="fuentes/inter/extras/ttf/Inter-SemiBold.ttf" LogicalName="Inter-SemiBold.ttf" />
   </ItemGroup>
 </Project>

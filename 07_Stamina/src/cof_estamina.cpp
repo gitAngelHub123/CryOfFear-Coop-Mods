@@ -16,9 +16,10 @@ plugin_info_t Plugin_info = {
 
 static bool es_cooperativo() { return gpGlobals->maxClients > 1 && strncmp(STRING(gpGlobals->mapname), "c_game_menu", 11); }
 
+static bool activo_(const char *n) { cvar_t *c = (*g_engfuncs.pfnCVarGetPointer)(n); return !c || c->value != 0; }   // interruptor de Opciones > Avanzado (si no existe: encendido)
 static void StartFrame()
 {
-    if (es_cooperativo()) {
+    if (es_cooperativo() && activo_("cof_coop_estamina")) {
         static float previa[33];
         for (int i = 1; i <= gpGlobals->maxClients && i < 33; i++) {
             edict_t *p = INDEXENT(i);
@@ -39,7 +40,8 @@ C_DLLEXPORT int GetEntityAPI2(DLL_FUNCTIONS *t, int *)
     memset(&funcs, 0, sizeof funcs); funcs.pfnStartFrame = StartFrame;
     memcpy(t, &funcs, sizeof funcs); return TRUE;
 }
-static META_FUNCTIONS tabla_meta = { nullptr, nullptr, GetEntityAPI2, nullptr, nullptr, nullptr, nullptr, nullptr };
+#include "nombres_hl.h"
+static META_FUNCTIONS tabla_meta = { nullptr, nullptr, GetEntityAPI2, nullptr, nullptr, nullptr, cof_GetEngineFunctions, nullptr };
 C_DLLEXPORT int Meta_Query(char *, plugin_info_t **pinfo, mutil_funcs_t *mutil) { *pinfo = &Plugin_info; gpMetaUtilFuncs = mutil; return TRUE; }
 C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME, META_FUNCTIONS *t, meta_globals_t *mg, gamedll_funcs_t *gd)
 {

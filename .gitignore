@@ -1,1 +1,6 @@
 release/
+__pycache__/
+*.antes-*
+bin/
+obj/
+out_*/

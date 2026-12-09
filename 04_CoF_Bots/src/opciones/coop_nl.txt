@@ -1,0 +1,44 @@
+
+	"cof_coop_bots"
+	{
+		"Coop: bots"
+		{
+			LIST
+			"Nee" "0"
+			"Ja" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_estamina"
+	{
+		"Coop: uithoudingsvermogen"
+		{
+			LIST
+			"Nee" "0"
+			"Ja" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_halos"
+	{
+		"Coop: gloed op voorwerpen"
+		{
+			LIST
+			"Nee" "0"
+			"Ja" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_fuegoamigo"
+	{
+		"Coop: eigen vuur"
+		{
+			LIST
+			"Nee" "0"
+			"Ja" "1"
+		}
+		{ "1" }
+	}

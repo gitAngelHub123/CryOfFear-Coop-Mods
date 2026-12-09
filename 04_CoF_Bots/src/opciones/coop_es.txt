@@ -1,0 +1,44 @@
+
+	"cof_coop_bots"
+	{
+		"Cooperativo: bots"
+		{
+			LIST
+			"No" "0"
+			"Sí" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_estamina"
+	{
+		"Cooperativo: estamina"
+		{
+			LIST
+			"No" "0"
+			"Sí" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_halos"
+	{
+		"Cooperativo: halos en objetos"
+		{
+			LIST
+			"No" "0"
+			"Sí" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_fuegoamigo"
+	{
+		"Cooperativo: fuego amigo"
+		{
+			LIST
+			"No" "0"
+			"Sí" "1"
+		}
+		{ "1" }
+	}

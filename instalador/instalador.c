@@ -172,16 +172,18 @@ static int parche(const char *dll, int aplicar)   /* 1 ok, 0 versión distinta *
     if (h == INVALID_HANDLE_VALUE) { fclose(f); return 0; }
     DWORD tam = GetFileSize(h, NULL); unsigned char *b = malloc(tam); DWORD leidos; ReadFile(h, b, tam, &leidos, NULL);
     char l[1024]; int ok = 1, cambios = 0;
-    long offs[256]; unsigned char viejo[256][64], nuevo[256][64]; int lens[256], nt = 0;
+    long offs[256]; unsigned char viejo[256][64], nuevo[256][64]; int lens[256], libre[256], nt = 0;
     while (fgets(l, sizeof l, f) && nt < 256) {
         if (l[0] == '#' || l[0] == '\n') continue;
         char a[1024], b1[1024], b2[1024]; if (sscanf(l, "%s %s %s", a, b1, b2) != 3) continue;
-        offs[nt] = strtol(a, NULL, 16); lens[nt] = hexb(b1, viejo[nt], 64); hexb(b2, nuevo[nt], 64); nt++;
+        /* "~offset ..." = zona que el lanzador cambia según el modo (Historia/Cooperativo): no se verifica */
+        libre[nt] = a[0] == '~'; offs[nt] = strtol(a + libre[nt], NULL, 16); lens[nt] = hexb(b1, viejo[nt], 64); hexb(b2, nuevo[nt], 64); nt++;
     }
     fclose(f);
     /* comprobar TODO antes de escribir nada */
     for (int i = 0; i < nt && ok; i++) {
         if (offs[i] + lens[i] > (long)tam) { ok = 0; break; }
+        if (libre[i]) continue;
         unsigned char *esperado = aplicar ? viejo[i] : nuevo[i], *destino = aplicar ? nuevo[i] : viejo[i];
         if (memcmp(b + offs[i], esperado, lens[i]) && memcmp(b + offs[i], destino, lens[i])) ok = 0;
     }

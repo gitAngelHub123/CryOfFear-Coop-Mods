@@ -1,7 +1,7 @@
 #include <winver.h>
 1 VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION 1,1,0,0
+PRODUCTVERSION 1,1,0,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE 2
 BEGIN
@@ -11,12 +11,12 @@ BEGIN
   BEGIN
    VALUE "CompanyName", "Angel (Chile)"
    VALUE "FileDescription", "Cry of Fear Co-op in-game lobby and browser overlay"
-   VALUE "FileVersion", "1.0.0.0"
+   VALUE "FileVersion", "1.1.0.0"
    VALUE "InternalName", "opengl32.dll"
    VALUE "LegalCopyright", "(c) 2026 Angel. Source: github.com/gitAngelHub123/CryOfFear-Coop-Mods"
    VALUE "OriginalFilename", "opengl32.dll"
    VALUE "ProductName", "Cry of Fear Co-op Mods"
-   VALUE "ProductVersion", "1.0.0"
+   VALUE "ProductVersion", "1.1.0"
   END
  END
  BLOCK "VarFileInfo"

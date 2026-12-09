@@ -1,0 +1,44 @@
+
+	"cof_coop_bots"
+	{
+		"Co-op: bots"
+		{
+			LIST
+			"No" "0"
+			"Yes" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_estamina"
+	{
+		"Co-op: stamina"
+		{
+			LIST
+			"No" "0"
+			"Yes" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_halos"
+	{
+		"Co-op: item halos"
+		{
+			LIST
+			"No" "0"
+			"Yes" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_fuegoamigo"
+	{
+		"Co-op: friendly fire"
+		{
+			LIST
+			"No" "0"
+			"Yes" "1"
+		}
+		{ "1" }
+	}

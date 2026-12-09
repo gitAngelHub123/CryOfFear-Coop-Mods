@@ -1,0 +1,44 @@
+
+	"cof_coop_bots"
+	{
+		"Samarbeid: boter"
+		{
+			LIST
+			"Nei" "0"
+			"Ja" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_estamina"
+	{
+		"Samarbeid: utholdenhet"
+		{
+			LIST
+			"Nei" "0"
+			"Ja" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_halos"
+	{
+		"Samarbeid: glød på gjenstander"
+		{
+			LIST
+			"Nei" "0"
+			"Ja" "1"
+		}
+		{ "1" }
+	}
+
+	"cof_coop_fuegoamigo"
+	{
+		"Samarbeid: vennlig ild"
+		{
+			LIST
+			"Nei" "0"
+			"Ja" "1"
+		}
+		{ "1" }
+	}

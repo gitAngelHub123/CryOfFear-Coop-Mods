@@ -116,6 +116,10 @@ static cvar_t cv_municion = { n_mun, v_uno1, FCVAR_ARCHIVE };
 static cvar_t cv_jeringas = { n_jer, v_uno2, FCVAR_ARCHIVE };
 static char n_arm[] = "cof_bots_armas", v_uno3[] = "1";
 static cvar_t cv_armas = { n_arm, v_uno3, FCVAR_ARCHIVE };
+// Interruptores del cooperativo (Opciones > Avanzado). Los registra este plugin; los demás solo los leen.
+static char n_c1[] = "cof_coop_bots", n_c2[] = "cof_coop_estamina", n_c3[] = "cof_coop_halos", n_c4[] = "cof_coop_fuegoamigo";
+static char v_c1[] = "1", v_c2[] = "1", v_c3[] = "1", v_c4[] = "1";
+static cvar_t cv_c1 = { n_c1, v_c1, FCVAR_ARCHIVE }, cv_c2 = { n_c2, v_c2, FCVAR_ARCHIVE }, cv_c3 = { n_c3, v_c3, FCVAR_ARCHIVE }, cv_c4 = { n_c4, v_c4, FCVAR_ARCHIVE };
 static char n_bri[] = "cof_brillo", n_gam[] = "cof_gamma", v_dos1[] = "2", v_dos2[] = "2";
 static bool es_cooperativo() { return gpGlobals->maxClients > 1 && strncmp(STRING(gpGlobals->mapname), "c_game_menu", 11); }
 static bool es_municion(edict_t *m) { return !strncmp(STRING(m->v.classname), "ammo_", 5); }
@@ -205,7 +209,7 @@ extern "C" __declspec(dllexport) int CofBotEnIndice(int indice)
     return 0;
 }
 
-static void cmd_agregar() { agregar_bot(CMD_ARGC() > 1 ? atoi(CMD_ARGV(1)) : 0, CMD_ARGC() > 2 ? atoi(CMD_ARGV(2)) : 0); }
+static void cmd_agregar() { if ((*g_engfuncs.pfnCVarGetFloat)("cof_coop_bots") == 0) { registro("bots apagados en Opciones: no se agrega%s"); return; } agregar_bot(CMD_ARGC() > 1 ? atoi(CMD_ARGV(1)) : 0, CMD_ARGC() > 2 ? atoi(CMD_ARGV(2)) : 0); }
 // Estado "listo" de la sala en hl.dll: byte en (*(char**)(hl+0x222ee4)) + índice + 0xa9 (lo alterna readylobby)
 static unsigned char *listo_de(int indice)
 {
@@ -942,6 +946,10 @@ static void agregar_bot(int numero);
 static void StartFrame()
 {
     kick_pendiente();
+    if ((*g_engfuncs.pfnCVarGetFloat)("cof_coop_bots") == 0) {   // bots apagados en Opciones > Avanzado: sacar los que haya, de a uno
+        static float t; n_reponer = 0;
+        if (gpGlobals->time < t || gpGlobals->time - t > 1.5f) { t = gpGlobals->time; for (int i = 0; i < 32; i++) if (bots[i].e && !bots[i].quitando_t) { SERVER_COMMAND((char *)"cof_kickbot\n"); break; } }
+    }
     prueba_bots();
     { edict_t *anf; if (jugadores_reales(&anf)) { anotar_migas(anf); } }
     if (n_reponer && gpGlobals->time > reponer_t) {
@@ -1086,11 +1094,52 @@ C_DLLEXPORT int GetEntityAPI2_Post(DLL_FUNCTIONS *t, int *)
     return TRUE;
 }
 
+// Mensajes a un jugador que ya no está (bot quitado en la sala): el juego guarda su puesto y al empezar
+// la partida le manda mensajes -> "SZ_GetSpace: Tried to write to an uninitialized sizebuf_t" (cierre).
+// Si el destino es un puesto de jugador sin cliente conectado, el mensaje entero se descarta.
+static bool tragando;
+static void mi_MessageBegin(int dest, int tipo, const float *origen, edict_t *ed)
+{
+    tragando = false;
+    if ((dest == MSG_ONE || dest == MSG_ONE_UNRELIABLE) && ed) {
+        int i = ENTINDEX(ed);
+        if (i >= 1 && i <= gpGlobals->maxClients && (ed->free || (*g_engfuncs.pfnGetPlayerUserId)(ed) <= 0)) {
+            tragando = true;
+            static int avisos; if (avisos++ < 20) registro("mensaje %s%d a un puesto vacío descartado", "", tipo);
+            RETURN_META(MRES_SUPERCEDE);
+        }
+    }
+    RETURN_META(MRES_IGNORED);
+}
+#define TRAGAR1(nombre, tipo) static void mi_##nombre(tipo v) { if (tragando) RETURN_META(MRES_SUPERCEDE); RETURN_META(MRES_IGNORED); }
+TRAGAR1(WriteByte, int) TRAGAR1(WriteChar, int) TRAGAR1(WriteShort, int) TRAGAR1(WriteLong, int)
+TRAGAR1(WriteAngle, float) TRAGAR1(WriteCoord, float) TRAGAR1(WriteString, const char *) TRAGAR1(WriteEntity, int)
+// Otras órdenes del motor que escriben directo al canal de un cliente (la escena inicial usa SetView en los 4 puestos)
+static bool puesto_vacio(const edict_t *ed)
+{
+    if (!ed) return false; int i = ENTINDEX((edict_t *)ed);
+    return i >= 1 && i <= gpGlobals->maxClients && (ed->free || (*g_engfuncs.pfnGetPlayerUserId)((edict_t *)ed) <= 0);
+}
+static void avisar_vacio(const char *que) { static int n; if (n++ < 30) registro("%s a un puesto vacío descartado", que, 0); }
+static void mi_SetView(const edict_t *c, const edict_t *v) { if (puesto_vacio(c)) { avisar_vacio("SetView"); RETURN_META(MRES_SUPERCEDE); } RETURN_META(MRES_IGNORED); }
+static void mi_ClientCommand(edict_t *e, char *fmt, ...) { if (puesto_vacio(e)) { avisar_vacio("ClientCommand"); RETURN_META(MRES_SUPERCEDE); } RETURN_META(MRES_IGNORED); }
+static void mi_ClientPrintf(edict_t *e, PRINT_TYPE t, const char *m) { if (puesto_vacio(e)) { avisar_vacio("ClientPrintf"); RETURN_META(MRES_SUPERCEDE); } RETURN_META(MRES_IGNORED); }
+static void mi_CrosshairAngle(const edict_t *e, float p, float y) { if (puesto_vacio(e)) RETURN_META(MRES_SUPERCEDE); RETURN_META(MRES_IGNORED); }
+static void mi_FadeClientVolume(const edict_t *e, int a, int b, int c, int d) { if (puesto_vacio(e)) RETURN_META(MRES_SUPERCEDE); RETURN_META(MRES_IGNORED); }
+static void mi_MessageEnd() { if (tragando) { tragando = false; RETURN_META(MRES_SUPERCEDE); } RETURN_META(MRES_IGNORED); }
+
+#include "../../extras/nombres_hl.h"
 static enginefuncs_t motor;
 C_DLLEXPORT int GetEngineFunctions(enginefuncs_t *t, int *)
 {
     memset(&motor, 0, sizeof motor);
     motor.pfnCmd_Argc = mi_Cmd_Argc; motor.pfnCmd_Argv = mi_Cmd_Argv; motor.pfnCmd_Args = mi_Cmd_Args;
+    motor.pfnFunctionFromName = cof_FunctionFromName; motor.pfnNameForFunction = cof_NameForFunction;
+    motor.pfnSetView = mi_SetView; motor.pfnClientCommand = mi_ClientCommand; motor.pfnClientPrintf = mi_ClientPrintf;
+    motor.pfnCrosshairAngle = mi_CrosshairAngle; motor.pfnFadeClientVolume = mi_FadeClientVolume;
+    motor.pfnMessageBegin = mi_MessageBegin; motor.pfnMessageEnd = mi_MessageEnd;
+    motor.pfnWriteByte = mi_WriteByte; motor.pfnWriteChar = mi_WriteChar; motor.pfnWriteShort = mi_WriteShort; motor.pfnWriteLong = mi_WriteLong;
+    motor.pfnWriteAngle = mi_WriteAngle; motor.pfnWriteCoord = mi_WriteCoord; motor.pfnWriteString = mi_WriteString; motor.pfnWriteEntity = mi_WriteEntity;
     memcpy(t, &motor, sizeof motor);
     return TRUE;
 }
@@ -1114,7 +1163,15 @@ static void agregar_opciones()
     size_t nb = fread(bloque, 1, sizeof bloque - 1, f); fclose(f); bloque[nb] = 0;
     f = fopen("user.scr", "rb"); if (!f) { registro("opciones: no hay user.scr%s"); return; }
     size_t ns = fread(scr, 1, sizeof scr - 1, f); fclose(f); scr[ns] = 0;
-    if (strstr(scr, "cof_bots_municion")) return;   // ya están
+    if (strstr(scr, "cof_bots_municion")) {   // las de bots ya están: agregar solo las del coop si faltan
+        if (strstr(scr, "cof_coop_halos")) return;
+        snprintf(ruta, sizeof ruta, "cryoffear/addons/cof_bots/opciones/coop_%s.txt", COD[idioma]);
+        f = fopen(ruta, "rb"); if (!f) return;
+        nb = fread(bloque, 1, sizeof bloque - 1, f); fclose(f); bloque[nb] = 0;
+    } else {   // nada aún: bots + coop juntos
+        snprintf(ruta, sizeof ruta, "cryoffear/addons/cof_bots/opciones/coop_%s.txt", COD[idioma]);
+        if ((f = fopen(ruta, "rb"))) { nb += fread(bloque + nb, 1, sizeof bloque - 1 - nb, f); fclose(f); bloque[nb] = 0; }
+    }
     char *fin = strrchr(scr, '}'); if (!fin) return;
     f = fopen("user.scr", "wb"); if (!f) return;
     fwrite(scr, 1, fin - scr, f); fwrite(bloque, 1, nb, f); fputs("}\r\n", f); fclose(f);
@@ -1131,6 +1188,7 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME, META_FUNCTIONS *tabla, meta_globals_t
     memcpy(tabla, &gMetaFunctionTable, sizeof(META_FUNCTIONS));
     (*g_engfuncs.pfnCVarRegister)(&cv_municion); (*g_engfuncs.pfnCVarRegister)(&cv_jeringas);
     (*g_engfuncs.pfnCVarRegister)(&cv_armas);
+    (*g_engfuncs.pfnCVarRegister)(&cv_c1); (*g_engfuncs.pfnCVarRegister)(&cv_c2); (*g_engfuncs.pfnCVarRegister)(&cv_c3); (*g_engfuncs.pfnCVarRegister)(&cv_c4);
     registro("variables de bots: %s", (*g_engfuncs.pfnCVarGetPointer)(n_mun) ? "registradas" : "NO registradas", 0);
     agregar_opciones();
     REG_SVR_COMMAND((char *)"cof_addbot", cmd_agregar);

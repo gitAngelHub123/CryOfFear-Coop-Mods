@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net35</TargetFramework><PlatformTarget>x86</PlatformTarget>
+    <UseWindowsForms>true</UseWindowsForms><AssemblyName>Install</AssemblyName><RootNamespace>CoFInstalador</RootNamespace>
+    <LangVersion>latest</LangVersion><DefineConstants></DefineConstants><EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Version>1.1.0</Version><Company>Angel (Chile)</Company><Product>Cry of Fear Co-op Mods</Product>
+    <AssemblyTitle>Cry of Fear Co-op Mods installer</AssemblyTitle>
+    <Description>Installs or removes one mod of the Cry of Fear Co-op Mods series. Source: github.com/gitAngelHub123/CryOfFear-Coop-Mods</Description>
+    <Copyright>(c) 2026 Angel</Copyright><ApplicationManifest>../../../../lanzador/app.manifest</ApplicationManifest>
+    <BaseIntermediateOutputPath>obj_Install/</BaseIntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup><None Include="App.config" /><Compile Include="Instalador.cs" /><Reference Include="System.Windows.Forms" /></ItemGroup>
+</Project>

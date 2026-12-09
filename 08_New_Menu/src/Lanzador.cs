@@ -26,13 +26,6 @@ namespace CoFLanzador
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Environment.CurrentDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-            if (args.Length > 0 && args[0] == "--nombre-steam")
-            {
-                // Proceso aparte: si steam_api falla, solo muere este proceso y no el lanzador
-                string n = Ventana.NombreSteamDirecto();
-                if (n != null) File.WriteAllText(Path.Combine(Path.GetTempPath(), "cof_nombre.txt"), n, System.Text.Encoding.UTF8);
-                return;
-            }
             Application.Run(new Ventana(args));
         }
     }
@@ -311,14 +304,10 @@ namespace CoFLanzador
         {
             try
             {
-                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(recurso))
-                {
-                    var datos = new byte[s.Length];
-                    s.Read(datos, 0, datos.Length);
-                    IntPtr p = Marshal.AllocCoTaskMem(datos.Length);
-                    Marshal.Copy(datos, 0, p, datos.Length);
-                    fuentes.AddMemoryFont(p, datos.Length);
-                }
+                // las fuentes vienen en la carpeta del juego (las instala el mod del menú), no dentro del .exe
+                string archivo = recurso == "SpecialElite.ttf" ? "SpecialElite-Regular.ttf" : recurso;
+                string ruta = Path.Combine(Path.Combine("cryoffear", "resource"), archivo);
+                if (File.Exists(ruta)) fuentes.AddFontFile(ruta);
                 foreach (var f in fuentes.Families) if (f.Name.StartsWith(nombre)) return f;
             }
             catch { }
@@ -366,6 +355,8 @@ namespace CoFLanzador
             menu2D = false; // el menú 2D se quitó: siempre menú 3D
             fpsMax = Ajustes.Int("LanzadorFpsMax", 0);
             conMusica = Ajustes.Int("LanzadorMusica", 1) == 1;
+            modoJuego = Ajustes.Int("LanzadorModoJuego", 0);
+           
         }
 
         void GuardarOpciones()
@@ -380,6 +371,8 @@ namespace CoFLanzador
             Ajustes.Poner("NO3DMENUCOF", menu2D ? "true" : "false");
             Ajustes.Poner("LanzadorFpsMax", fpsMax);
             Ajustes.Poner("LanzadorMusica", conMusica ? 1 : 0);
+            Ajustes.Poner("LanzadorModoJuego", modoJuego);
+           
             Ajustes.Poner("LanzadorParametros", cajaParams.Text.Trim());
         }
 
@@ -411,63 +404,8 @@ namespace CoFLanzador
             }
         }
 
-        // ---------- Nombre de Steam: el juego deja "Unknown"; se lo pedimos a Steam (steam_api.dll del juego) ----------
-        [DllImport("steam_api.dll", CallingConvention = CallingConvention.Cdecl)] static extern bool SteamAPI_Init();
-        [DllImport("steam_api.dll", CallingConvention = CallingConvention.Cdecl)] static extern void SteamAPI_Shutdown();
-        [DllImport("steam_api.dll", CallingConvention = CallingConvention.Cdecl)] static extern IntPtr SteamFriends();
-        [UnmanagedFunctionPointer(CallingConvention.ThisCall)] delegate IntPtr GetPersonaNameFn(IntPtr self);
-
-        internal static string NombreSteamDirecto()
-        {
-            try
-            {
-                if (!SteamAPI_Init()) return null;
-                try
-                {
-                    IntPtr f = SteamFriends(); if (f == IntPtr.Zero) return null;
-                    IntPtr vt = Marshal.ReadIntPtr(f);
-                    var fn = (GetPersonaNameFn)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(vt), typeof(GetPersonaNameFn));
-                    IntPtr p = fn(f); if (p == IntPtr.Zero) return null;
-                    var bytes = new List<byte>(); for (int i = 0; i < 128; i++) { byte b = Marshal.ReadByte(p, i); if (b == 0) break; bytes.Add(b); }
-                    string n = System.Text.Encoding.UTF8.GetString(bytes.ToArray()).Replace("\"", "'").Trim();
-                    return n.Length > 0 ? n : null;
-                }
-                finally { SteamAPI_Shutdown(); }
-            }
-            catch (Exception e) { Originales.Registro("steam: " + e.Message); return null; }
-        }
-
-        // Nombre de la cuenta activa, leído de Steam/config/loginusers.vdf (sin tocar steam_api)
-        static string NombreSteam()
-        {
-            var rutas = new List<string>();
-            string lin = Environment.GetEnvironmentVariable("STEAM_COMPAT_CLIENT_INSTALL_PATH");
-            if (!string.IsNullOrEmpty(lin)) rutas.Add("Z:" + lin.Replace('/', '\\'));
-            try { using (var k = Registry.CurrentUser.OpenSubKey("Software\\Valve\\Steam")) { object v = k == null ? null : k.GetValue("SteamPath"); if (v != null) rutas.Add(v.ToString().Replace('/', '\\')); } } catch { }
-            foreach (var r in rutas)
-            {
-                try
-                {
-                    string f = Path.Combine(Path.Combine(r, "config"), "loginusers.vdf");
-                    if (!File.Exists(f)) continue;
-                    string t = File.ReadAllText(f, System.Text.Encoding.UTF8);
-                    string elegido = null, primero = null;
-                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(t, "\"\\d{17}\"\\s*\\{([^}]*)\\}"))
-                    {
-                        var nom = System.Text.RegularExpressions.Regex.Match(m.Groups[1].Value, "\"PersonaName\"\\s*\"([^\"]*)\"");
-                        if (!nom.Success) continue;
-                        if (primero == null) primero = nom.Groups[1].Value;
-                        if (System.Text.RegularExpressions.Regex.IsMatch(m.Groups[1].Value, "\"(MostRecent|mostrecent)\"\\s*\"1\"")) elegido = nom.Groups[1].Value;
-                    }
-                    string n = (elegido ?? primero ?? "").Trim();
-                    if (n.Length > 0) return n;
-                }
-                catch (Exception e) { Originales.Registro("steam: " + e.Message); }
-            }
-            Originales.Registro("steam: no encontré loginusers.vdf");
-            return null;
-        }
-
+        // (El nombre de Steam lo pone la capa de la sala con lo que entrega cof_red por la API de Steam;
+        //  el lanzador no lee archivos ni la API de Steam.)
         static void PonerEnCfg(string clave, string valor)
         {
             try
@@ -530,12 +468,45 @@ namespace CoFLanzador
             }
         }
 
+        // ---------- Modo de juego ----------
+        // Historia = juego original (sin Metamod: con Metamod las partidas guardadas pierden la lógica de
+        // enemigos y objetos). Cooperativo = Metamod + plugins del coop. El motor lee liblist.gam al abrir.
+        int modoJuego;
+        bool HayCoop() { return File.Exists(Path.Combine("cryoffear", "addons/metamod/dlls/metamod.dll")); }
+        void AplicarModoJuego()
+        {
+            string lib = Path.Combine("cryoffear", "liblist.gam");
+            if (!HayCoop() || !File.Exists(lib)) return;
+            string dll = modoJuego == 1 ? "addons/metamod/dlls/metamod.dll" : "cl_dlls/hl.dll";
+            var l = File.ReadAllLines(lib, System.Text.Encoding.Default);
+            for (int i = 0; i < l.Length; i++)
+                if (l[i].TrimStart().StartsWith("gamedll ") || l[i].TrimStart().StartsWith("gamedll\t")) l[i] = "gamedll \"" + dll + "\"";
+            File.WriteAllLines(lib, l, System.Text.Encoding.Default);
+        }
+
+        // Menú 3D distinto en Historia y Cooperativo: imágenes de los botones (cof_modos) y la tabla
+        // de clics de client.dll (10 direcciones en el archivo, posición 0x2d368).
+        static readonly uint[] TablaHistoria = { 0x1002ddf8, 0x1002ddf8, 0x1002ddf8, 0x1002ddf8, 0x1002dd7c, 0x1002d9d2, 0x1002db2e, 0x1002dd19, 0x1002d97c, 0x1002dcc2 };
+        static readonly uint[] TablaCoop = { 0x1002ddf8, 0x1002ddf8, 0x1002ddf8, 0x1002ddf8, 0x1002dcad, 0x1002ddf8, 0x1002ddf8, 0x1002ddc1, 0x1002ddf8, 0x1002dcc2 };
+        // bloques de sonido en client.dll, en orden: newgame, loadgame, customc, jserver, options, language, unlockables, extras, hserver, quit (puestos)
+        static readonly bool[] MudoHistoria = { true, true, true, true, false, false, false, false, false, false };
+        static readonly bool[] MudoCoop = { true, true, true, true, false, true, true, false, true, false };
+        void AplicarMenuModo()
+        {
+            string m = Path.Combine(Path.Combine(Path.Combine("cryoffear", "cof_modos"), IdiomasCod[iIdioma]), modoJuego == 1 ? "coop" : "historia");
+            if (!Directory.Exists(m)) return;
+            Copiar(m, "cryoffear");
+            // el menú 3D (qué botón hace qué y cuáles suenan) lo ajusta la capa de la sala en memoria al abrir el juego
+            File.WriteAllText("cof_modo.txt", modoJuego == 1 ? "coop" : "historia");
+        }
+
         // ---------- Acciones ----------
         void Jugar()
         {
             GuardarOpciones();
             AplicarIdioma();
-            nombreSteam = NombreSteam(); if (nombreSteam != null) PonerEnCfg("name", nombreSteam);
+            try { AplicarModoJuego(); } catch { }
+            try { AplicarMenuModo(); } catch { }
             var r = modo == 2 ? Screen.PrimaryScreen.Bounds.Size : resoluciones[iRes];
             // Base igual al lanzador original (sin -no3dmenu: siempre menú 3D)
             string a = " -basedir cryoffear -game cryoffear -hw -heapsize 1536000";
@@ -545,7 +516,6 @@ namespace CoFLanzador
             if ((double)r.Width / r.Height > 1.4) a += " -widescreen";
             if (fpsMax > 0) a += " +fps_max " + fpsMax;
             // el motor pisa el nombre con "Unknown" si no logra leerlo de Steam: se lo damos al final
-            if (nombreSteam != null) a += " +name \"" + nombreSteam.Replace("\"", "") + "\"";
             string extra = Ajustes.Str("LanzadorParametros", "");
             if (extra.Length > 0) a += " " + extra;
             try
@@ -612,6 +582,10 @@ namespace CoFLanzador
                     d => { if (modo != 2) iRes = (iRes + d + resoluciones.Count) % resoluciones.Count; });
                 Fila(ref y, x, w, T.S("Modo", "Mode"), modos[modo], d => modo = (modo + d + 3) % 3);
                 Fila(ref y, x, w, T.S("Idioma", "Language"), IdiomasNom[iIdioma], d => iIdioma = (iIdioma + d + IdiomasNom.Length) % IdiomasNom.Length);
+                if (HayCoop())
+                {
+                    Fila(ref y, x, w, T.S("Jugar", "Play"), modoJuego == 1 ? T.S("Cooperativo", "Co-op") : T.S("Historia", "Story"), d => modoJuego = 1 - modoJuego);
+                }
                 GuardarOpciones();
             }
             else if (pantalla == "opciones")
@@ -718,14 +692,8 @@ namespace CoFLanzador
             if (aviso != null)
                 using (var b = new SolidBrush(Hueso)) g.DrawString(aviso, fChica, b, 56, H - 116);
 
-            // Estado de Steam
-            bool steam = SteamActivo();
-            using (var b = new SolidBrush(steam ? Color.FromArgb(120, 160, 110) : Rojo))
-                g.FillEllipse(b, W - 200, H - 36, 8, 8);
-            using (var b = new SolidBrush(Apagado))
-                g.DrawString(steam ? T.S("Steam conectado", "Steam connected") : T.S("Steam no está abierto", "Steam is not running"), fNota, b, W - 186, H - 41);
             using (var b = new SolidBrush(Tenue))
-                g.DrawString("v0.1", fNota, b, W - 46, H - 41);
+                g.DrawString("v1.1.0", fNota, b, W - 60, H - 41);
         }
 
         void DibujarBoton(Graphics g, Boton b)
@@ -794,8 +762,7 @@ namespace CoFLanzador
                 }
             }
             catch { }
-            try { return Process.GetProcessesByName("steam").Length > 0 || Process.GetProcessesByName("steamwebhelper").Length > 0; }
-            catch { return false; }
+            return false;
         }
 
         // ---------- Ratón ----------

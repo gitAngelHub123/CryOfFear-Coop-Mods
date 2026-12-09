@@ -75,7 +75,8 @@ static int f_reui, f_steam, f_servers, g_idioma = 1;
 static volatile int nav_abierto;
 static DWORD t_recentro; static HWND ventana_juego;
 static int existe(const char *r) { return GetFileAttributesA(r) != INVALID_FILE_ATTRIBUTES; }
-static int hay_bots(void) { return GetModuleHandleA("cof_bots.dll") != NULL; }
+static float cvar(const char *n);
+static int hay_bots(void) { return GetModuleHandleA("cof_bots.dll") != NULL && cvar("cof_coop_bots") != 0; }   // apagados en Opciones: sin botón
 // Sala abierta según el propio juego (anfitrión): g_pGameRules (hl.dll+0x222ee4) + 0xa8
 static int sala_juego(void)
 {
@@ -257,9 +258,11 @@ static void ver_vacios(void)
 
 // ---------- Botones ----------
 static int mx, my, clic, clic_previo; static DWORD aviso_hasta; static const wchar_t *aviso;
+static int amigos_abierto;   // (definida en navegador.inc)
+static int en_ventana_amigos;   // con la lista de amigos abierta, solo responden SUS botones (no los de la sala de abajo)
 static int boton(HDC hdc, int x0, int y0, int x1, int y1, const wchar_t *t)
 {
-    int sobre = mx >= x0 && mx < x1 && my >= y0 && my < y1;
+    int sobre = mx >= x0 && mx < x1 && my >= y0 && my < y1 && (!amigos_abierto || en_ventana_amigos);
     if (sobre) rect(x0, y0, x1, y1, 168, 34, 34, 235);
     else { rect(x0, y0, x1, y1, 18, 18, 22, 230); rect(x0, y1 - 2, x1, y1, 168, 34, 34, 255); }
     int a = ancho_texto(hdc, t);
@@ -424,7 +427,7 @@ static void capa(HDC hdc)
         int a = ancho_texto(hdc, T_ENTER); texto(W / 2.0f - a / 2.0f, oy + 513, T_ENTER, 235, 232, 224, 255);
         a = ancho_texto(hdc, T_KICK); texto(W / 2.0f - a / 2.0f, oy + 540, T_KICK, 150, 146, 136, 255);
     }
-    if (amigos_abierto) dibujar_amigos(hdc);
+    if (amigos_abierto) { en_ventana_amigos = 1; dibujar_amigos(hdc); en_ventana_amigos = 0; }
     if (aviso && GetTickCount() < aviso_hasta) {
         int a = ancho_texto(hdc, aviso), y = oy + 512;
         rect(W / 2.0f - a / 2.0f - 18, y - 20, W / 2.0f + a / 2.0f + 18, y + 12, 10, 10, 12, 235);
@@ -452,8 +455,156 @@ static void enganchar_todos(void)
     }
 }
 
+// ---- CHAT VISIBLE: el juego no muestra la línea que escribes con "messagemode" (Y). La capa la sigue y la dibuja.
+static int chat_abierto; static wchar_t chat_txt[128]; static int chat_n, chat_saltar;
+static const char *motor_str(int i, const char *arg)   // gEngfuncs (client.dll + 0x1b2608), función número i
+{
+    BYTE *c = (BYTE *)GetModuleHandleA("client.dll"); if (!c) return NULL;
+    const char *(*fn)(const char *) = *(const char *(**)(const char *))(c + 0x1b2608 + 4 * i);
+    return fn ? fn(arg) : NULL;
+}
+static int en_partida(void)
+{
+    const char *(*nivel)(void) = NULL; BYTE *c = (BYTE *)GetModuleHandleA("client.dll"); if (!c) return 0;
+    nivel = *(const char *(**)(void))(c + 0x1b2608 + 4 * 74);   // pfnGetLevelName (índice 74 en APIProxy.h)
+    const char *n = nivel ? nivel() : NULL;
+    return n && n[0] && !strstr(n, "c_game_menu");
+}
+static void chat_tecla(UINT m, WPARAM w)
+{
+    if (!chat_abierto) {
+        if (m != WM_KEYDOWN || (GetKeyState(VK_CONTROL) & 0x8000) || nav_abierto || sala_abierta || !en_partida()) return;
+        const char *k = motor_str(73, "messagemode");             // pfnKey_LookupBinding: tecla del chat (normalmente "y")
+        if (!k || strlen(k) != 1) k = "y";
+        if ((int)w != toupper((unsigned char)k[0])) return;
+        chat_abierto = 1; chat_n = 0; chat_txt[0] = 0; chat_saltar = 1; return;   // el WM_CHAR de esta misma tecla no cuenta
+    }
+    if (m == WM_KEYDOWN && (w == VK_RETURN || w == VK_ESCAPE)) { chat_abierto = 0; return; }
+    if (m == WM_KEYDOWN && w == VK_BACK) { if (chat_n > 0) chat_txt[--chat_n] = 0; return; }
+    if (m == WM_CHAR) {
+        if (chat_saltar) { chat_saltar = 0; return; }
+        if (w >= 32 && w != 127 && chat_n < 120) { chat_txt[chat_n++] = (wchar_t)w; chat_txt[chat_n] = 0; }
+    }
+}
+static void dibujar_chat(HDC hdc, int W, int H)
+{
+    if (!chat_abierto) return;
+    if (!en_partida()) { chat_abierto = 0; return; }
+    preparar_letra(hdc);
+    p_glPushAttrib(GL_ALL_ATTRIB_BITS);
+    if (p_glActiveTextureARB) for (int u = 3; u >= 0; u--) { p_glActiveTextureARB(GL_TEXTURE0_ARB + u); p_glDisable(GL_TEXTURE_2D); }
+    p_glDisable(GL_TEXTURE_2D); p_glDisable(GL_DEPTH_TEST); p_glDisable(GL_CULL_FACE); p_glDisable(GL_ALPHA_TEST);
+    p_glDisable(GL_LIGHTING); p_glDisable(GL_FOG); p_glDisable(GL_SCISSOR_TEST); p_glDisable(GL_STENCIL_TEST);
+    p_glDisable(GL_FRAGMENT_PROGRAM_ARB); p_glDisable(GL_VERTEX_PROGRAM_ARB);
+    p_glEnable(GL_BLEND); p_glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    p_glViewport(0, 0, W, H);
+    p_glMatrixMode(GL_TEXTURE); p_glPushMatrix(); p_glLoadIdentity();
+    p_glMatrixMode(GL_PROJECTION); p_glPushMatrix(); p_glLoadIdentity(); p_glOrtho(0, W, H, 0, -1, 1);
+    p_glMatrixMode(GL_MODELVIEW); p_glPushMatrix(); p_glLoadIdentity();
+    wchar_t linea[160]; int parpadeo = (GetTickCount() / 500) % 2;
+    swprintf(linea, 160, L"%ls %ls%ls", TX(L"Decir:", L"Say:"), chat_txt, parpadeo ? L"_" : L"");
+    float x0 = 24, y1 = H * 0.70f, y0 = y1 - 34; int a = ancho_texto(hdc, linea); float x1 = x0 + (a + 32 > 360 ? a + 32 : 360);
+    rect(x0, y0, x1, y1, 10, 10, 12, 210);
+    rect(x0, y0, x0 + 3, y1, 168, 34, 34, 255);
+    texto(x0 + 14, y0 + 22, linea, 245, 242, 235, 255);
+    p_glMatrixMode(GL_MODELVIEW); p_glPopMatrix();
+    p_glMatrixMode(GL_PROJECTION); p_glPopMatrix();
+    p_glMatrixMode(GL_TEXTURE); p_glPopMatrix();
+    p_glPopAttrib();
+    if (p_glActiveTextureARB) p_glActiveTextureARB(GL_TEXTURE0_ARB);
+}
+
+// ---- ANTI-CONGELAMIENTO (anfitrión): si alguien sale y el servidor queda en pausa (el juego no la quita), se quita.
+// cof_servidor.dll da la hora de su último tic y de la última salida; aquí se mira cada medio segundo.
+static void revisar_pausa(void)
+{
+    static DWORD t, avisado; DWORD ahora = GetTickCount();
+    if (ahora - t < 500) return; t = ahora;
+    HMODULE m = GetModuleHandleA("cof_servidor.dll"); if (!m) return;
+    void (*lat)(DWORD *, DWORD *) = (void (*)(DWORD *, DWORD *))GetProcAddress(m, "CofLatido"); if (!lat) return;
+    DWORD tic, salida; lat(&tic, &salida);
+    if (!tic || !salida || !en_partida() || sala_juego()) return;            // en la sala la pausa es del juego
+    int detenido = ahora - tic > 1500, tras_salida = (int)(tic - salida) > -3000 && (int)(tic - salida) < 3000;
+    if (detenido && tras_salida && ahora - avisado > 4000) {
+        avisado = ahora; consola("unpause\n"); logf_("anti-congelamiento: %s", "servidor detenido tras una salida, unpause");
+    }
+}
+
+// ---- RECONEXIÓN AUTOMÁTICA (invitado): el motor echa al invitado en algunos cambios de mapa ("Reliable channel
+// overflow"). Si estaba en una partida cooperativa por Steam y vuelve al menú, se reconecta solo en 5 s (Esc cancela).
+static int rec_pendiente, rec_intentos, rec_volviendo; static DWORD rec_t, rec_ultimo_juego, rec_ventana_ini, rec_conecto_t;
+static DWORD ultimo_esc;   // ESC reciente = el invitado abrió el menú: si sale, es a propósito
+static int nivel_es_menu(void)
+{
+    // 1 = fuera de partida, 0 = en partida, -1 = no se sabe. En un cambio de mapa el nombre pasa directo del viejo al
+    // nuevo; queda vacío solo al desconectarse (visto en el registro), así que basta un instante vacío.
+    static DWORD vacio_desde; static char antes[64];
+    BYTE *c = (BYTE *)GetModuleHandleA("client.dll"); if (!c) return -1;
+    const char *(*nivel)(void) = *(const char *(**)(void))(c + 0x1b2608 + 4 * 74);   // pfnGetLevelName
+    const char *n = nivel ? nivel() : NULL; if (!n) n = "";
+    if (strncmp(n, antes, 63)) { strncpy(antes, n, 63); logf_("reconexión: mapa ahora \"%s\"", n); }
+    if (!n[0]) { if (!vacio_desde) vacio_desde = GetTickCount(); return GetTickCount() - vacio_desde > 80 ? 1 : -1; }
+    vacio_desde = 0;
+    return strstr(n, "c_game_menu") ? 1 : 0;
+}
+static void revisar_reconexion(void)
+{
+    DWORD ahora = GetTickCount();
+    if (!soy_invitado) return;
+    // tras reconectar: mantener cerrada la ventana "Desconectado" durante 4 s
+    if (rec_volviendo && ahora - rec_conecto_t < 4000) {
+        static DWORD th; if (ahora - th > 150) { th = ahora; consola("gameui_hide\n"); }
+    }
+    int menu = nivel_es_menu(); if (menu < 0) return;
+    if (!menu) {
+        rec_ultimo_juego = ahora; if (ahora - rec_ventana_ini > 120000) rec_intentos = 0;
+        if (rec_volviendo && ahora - rec_conecto_t > 4000) { rec_volviendo = 0; logf_("reconexión: %s", "de vuelta en la partida"); }
+        return;
+    }
+    if (rec_volviendo && ahora - rec_conecto_t < 8000) return;            // conectando: esperar antes de otro intento
+    if (!rec_ultimo_juego || ahora - rec_ultimo_juego > 30000 || rec_intentos >= 5) return;
+    if (ultimo_esc && ultimo_esc + 20000 > rec_ultimo_juego) {           // salió con el menú: a propósito
+        logf_("reconexión: %s", "salida voluntaria (ESC reciente), no reconecto"); rec_ultimo_juego = 0; return;
+    }
+    if (!rec_intentos) rec_ventana_ini = ahora;
+    rec_intentos++; rec_volviendo = 1; rec_conecto_t = ahora;
+    char c[180]; snprintf(c, sizeof c, "gameui_hide\npassword \"%s\"\nconnect 127.0.0.1:27016\n", clave_ultima);
+    consola(c); logf_("reconexión: %s", "expulsado: reconectando al instante");
+}
+static void dibujar_reconexion(HDC hdc, int W, int H)
+{
+    if (!rec_pendiente) return;
+    int falta = (int)(rec_t - GetTickCount()); if (falta < 0) falta = 0;
+    preparar_letra(hdc);
+    p_glPushAttrib(GL_ALL_ATTRIB_BITS);
+    if (p_glActiveTextureARB) for (int u = 3; u >= 0; u--) { p_glActiveTextureARB(GL_TEXTURE0_ARB + u); p_glDisable(GL_TEXTURE_2D); }
+    p_glDisable(GL_TEXTURE_2D); p_glDisable(GL_DEPTH_TEST); p_glDisable(GL_CULL_FACE); p_glDisable(GL_ALPHA_TEST);
+    p_glDisable(GL_LIGHTING); p_glDisable(GL_FOG); p_glDisable(GL_SCISSOR_TEST); p_glDisable(GL_STENCIL_TEST);
+    p_glDisable(GL_FRAGMENT_PROGRAM_ARB); p_glDisable(GL_VERTEX_PROGRAM_ARB);
+    p_glEnable(GL_BLEND); p_glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    p_glViewport(0, 0, W, H);
+    p_glMatrixMode(GL_TEXTURE); p_glPushMatrix(); p_glLoadIdentity();
+    p_glMatrixMode(GL_PROJECTION); p_glPushMatrix(); p_glLoadIdentity(); p_glOrtho(0, W, H, 0, -1, 1);
+    p_glMatrixMode(GL_MODELVIEW); p_glPushMatrix(); p_glLoadIdentity();
+    wchar_t l1[96], l2[96];
+    swprintf(l1, 96, TX(L"Reconectando a la partida en %d s...", L"Reconnecting to the game in %d s..."), (falta + 999) / 1000);
+    wcscpy(l2, TX(L"ESC para cancelar", L"ESC to cancel"));
+    int a1 = ancho_texto(hdc, l1), a2 = ancho_texto(hdc, l2), a = a1 > a2 ? a1 : a2;
+    float x0 = W / 2.0f - a / 2.0f - 24, x1 = W / 2.0f + a / 2.0f + 24, y0 = H * 0.78f, y1 = y0 + 64;
+    rect(x0, y0, x1, y1, 10, 10, 12, 235); rect(x0, y0, x1, y0 + 3, 168, 34, 34, 255);
+    texto(W / 2.0f - a1 / 2.0f, y0 + 28, l1, 245, 242, 235, 255);
+    texto(W / 2.0f - a2 / 2.0f, y0 + 50, l2, 163, 158, 146, 255);
+    p_glMatrixMode(GL_MODELVIEW); p_glPopMatrix();
+    p_glMatrixMode(GL_PROJECTION); p_glPopMatrix();
+    p_glMatrixMode(GL_TEXTURE); p_glPopMatrix();
+    p_glPopAttrib();
+    if (p_glActiveTextureARB) p_glActiveTextureARB(GL_TEXTURE0_ARB);
+}
+
 static LRESULT CALLBACK mi_proc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
+    if (m == WM_KEYDOWN && w == VK_ESCAPE) ultimo_esc = GetTickCount();
+    if (m == WM_KEYDOWN || m == WM_CHAR) chat_tecla(m, w);
     if (nav_abierto) {
         if (m == WM_LBUTTONDOWN || m == WM_LBUTTONUP || m == WM_LBUTTONDBLCLK || m == WM_RBUTTONDOWN || m == WM_RBUTTONUP || m == WM_MOUSEMOVE) return 0;
         if (nav_tecla(m, w)) return 0;   // el teclado es para la pantalla de partidas
@@ -748,12 +899,93 @@ static void modo_prueba(HDC hdc)
     }
 }
 
+
+// ---- VIGÍA de congelamientos: si el juego deja de dibujar >3 s, anota dónde quedó pegado el hilo principal
+// (cof_vigia.log: módulo+desplazamiento de la instrucción y de las direcciones de retorno en la pila).
+static volatile DWORD ultimo_cuadro; static HANDLE hilo_juego;
+static void nombre_dir(DWORD a, char *o, int n)
+{
+    HMODULE m = NULL; char ruta[MAX_PATH] = "?";
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)a, &m) && m) {
+        GetModuleFileNameA(m, ruta, sizeof ruta); char *b = strrchr(ruta, '\\'); snprintf(o, n, "%s+0x%lx", b ? b + 1 : ruta, (unsigned long)(a - (DWORD)m));
+    } else o[0] = 0;
+}
+static DWORD WINAPI vigia(LPVOID x)
+{
+    DWORD aviso = 0;
+    for (;;) {
+        Sleep(500);
+        DWORD q = GetTickCount() - ultimo_cuadro;
+        if (q < 3000) { aviso = 0; continue; }
+        if (aviso && GetTickCount() - aviso < 2000) continue;
+        aviso = GetTickCount();
+        FILE *f = fopen("cof_vigia.log", "a"); if (!f) continue;
+        SYSTEMTIME st; GetLocalTime(&st);
+        fprintf(f, "%02d:%02d:%02d sin dibujar %lu ms\n", st.wHour, st.wMinute, st.wSecond, (unsigned long)q);
+        CONTEXT c; memset(&c, 0, sizeof c); c.ContextFlags = CONTEXT_CONTROL;
+        if (SuspendThread(hilo_juego) != (DWORD)-1) {
+            if (GetThreadContext(hilo_juego, &c)) {
+                char t[160]; nombre_dir(c.Eip, t, sizeof t); fprintf(f, "  en %s (eip %08lx)\n", t[0] ? t : "?", (unsigned long)c.Eip);
+                DWORD *p = (DWORD *)c.Esp; int k = 0;
+                for (int i = 0; i < 2048 && k < 14; i++) {
+                    DWORD v; if (IsBadReadPtr(p + i, 4)) break; v = p[i];
+                    if (v < 0x10000) continue;
+                    nombre_dir(v, t, sizeof t); if (!t[0]) continue;
+                    MEMORY_BASIC_INFORMATION mb; if (!VirtualQuery((LPCVOID)v, &mb, sizeof mb) || !(mb.Protect & (PAGE_EXECUTE_READ | PAGE_EXECUTE | PAGE_EXECUTE_READWRITE))) continue;
+                    fprintf(f, "  pila %s\n", t); k++;
+                }
+            }
+            ResumeThread(hilo_juego);
+        }
+        fclose(f);
+    }
+    return 0;
+}
+#ifdef CON_TERROR   /* Realistic Terror (mod aparte, en desarrollo): compilar con -DCON_TERROR */
+#include "terror.inc"
+#endif
+
+// ---- Menú 3D según el modo elegido en el lanzador (cof_modo.txt: "historia" o "coop") ----
+// Se ajusta en MEMORIA (client.dll no se modifica en disco): a qué acción va cada botón (tabla de
+// 10 saltos) y qué puestos suenan al pasar el mouse (volumen 0 en los vacíos).
+static void aplicar_modo_menu(void)
+{
+    static int hecho; if (hecho) return;
+    BYTE *c = (BYTE *)GetModuleHandleA("client.dll"); if (!c) return;
+    hecho = 1;
+    FILE *f = fopen("cof_modo.txt", "r"); if (!f) return;
+    char m[32] = ""; fgets(m, sizeof m, f); fclose(f);
+    int coop = !strncmp(m, "coop", 4);
+    static const DWORD HIST[10] = { 0x1002ddf8, 0x1002ddf8, 0x1002ddf8, 0x1002ddf8, 0x1002dd7c, 0x1002d9d2, 0x1002db2e, 0x1002dd19, 0x1002d97c, 0x1002dcc2 };
+    static const DWORD COOP[10] = { 0x1002ddf8, 0x1002ddf8, 0x1002ddf8, 0x1002ddf8, 0x1002dcad, 0x1002ddf8, 0x1002ddf8, 0x1002ddc1, 0x1002ddf8, 0x1002dcc2 };
+    static const char MUDO_H[10] = { 1, 1, 1, 1, 0, 0, 0, 0, 0, 0 }, MUDO_C[10] = { 1, 1, 1, 1, 0, 1, 1, 0, 1, 0 };
+    DWORD *tabla = (DWORD *)(c + 0x2df68), base = (DWORD)(size_t)c - 0x10000000, viejo;
+    for (int i = 0; i < 10; i++) { DWORD v = tabla[i] - base; if (v < 0x1002d900 || v > 0x1002de00) { logf_("menú por modo: %s", "client.dll distinto, no se toca"); return; } }
+    if (VirtualProtect(tabla, 40, PAGE_EXECUTE_READWRITE, &viejo)) {
+        for (int i = 0; i < 10; i++) tabla[i] = (coop ? COOP : HIST)[i] + base;
+        VirtualProtect(tabla, 40, viejo, &viejo);
+    }
+    for (int k = 0; k < 10; k++) {
+        BYTE *b = c + 0x2ef54 + 0xd4 * k + 3;   // byte alto del float de volumen (0x3f = 0.5)
+        if (*b != 0x3f && *b != 0x00) continue;
+        if (VirtualProtect(b, 1, PAGE_EXECUTE_READWRITE, &viejo)) { *b = (coop ? MUDO_C : MUDO_H)[k] ? 0x00 : 0x3f; VirtualProtect(b, 1, viejo, &viejo); }
+    }
+    logf_("menú por modo: %s", coop ? "cooperativo" : "historia");
+}
 static int iniciado, cvars_ok;
+#ifdef CON_TERROR
+static int terror_cvar;
+#endif
 BOOL WINAPI CofSwap(HDC hdc)
 {
     cargar();
+    ultimo_cuadro = GetTickCount();
     if (!iniciado) {
         iniciado = 1;
+#ifdef VIGIA   /* solo en la versión de diagnóstico (no se publica) */
+        DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &hilo_juego, THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT, FALSE, 0);
+        CreateThread(NULL, 0, vigia, NULL, 0, NULL);
+#endif
         leer_idioma();
         enganchar_todos();
         if (!real_SetCursorPos) real_SetCursorPos = SetCursorPos;
@@ -763,11 +995,15 @@ BOOL WINAPI CofSwap(HDC hdc)
         logf_("capa iniciada %s", real ? "ok" : "SIN cof_gl");
         f_reui = existe("cryoffear\\cof_mods\\reui.txt"); f_steam = existe("cryoffear\\cof_mods\\steamlink.txt");
         f_servers = existe("cryoffear\\cof_mods\\servers.txt");
+#ifdef CON_TERROR
+        f_terror = existe("cryoffear\\cof_mods\\terror.txt"); if (f_terror) logf_("mods: %s", "realistic terror");
+#endif
         lanzar_red();   // el anfitrión publica su sala aunque nunca abra la pantalla
         logf_("mods: %s", f_reui ? (f_steam ? "reui+steamlink" : "reui") : (f_steam ? "steamlink" : "-"));
         if (f_reui) anular_gamma_tarjeta();
         consola("bind MOUSE1 +attack\n");   // por si el juego se cerró con la sala abierta
     }
+    aplicar_modo_menu();
     static int vueltas; if (++vueltas % 600 == 0) enganchar_todos();
     if (vueltas % 60 == 1) { enganchar_servercmd(); enganchar_camara(); }
     if (f_reui && !cvars_ok) {   // Brillo y Gamma de Avanzado: variables propias del cliente (no dependen de los bots)
@@ -783,8 +1019,21 @@ BOOL WINAPI CofSwap(HDC hdc)
         if (b >= 0 && b <= 4) brillo = b * 0.5f;
         if (g >= 0 && g <= 4) gamma_ = GAM[(int)(g + 0.5f)];
     }
+#ifdef CON_TERROR
+    if (f_terror && !terror_cvar) {
+        BYTE *c = (BYTE *)GetModuleHandleA("client.dll");
+        void *(*reg)(char *, char *, int) = c ? *(void *(**)(char *, char *, int))(c + 0x1b2640) : NULL;
+        if (reg) { reg("cof_terror", "2", 1 /*FCVAR_ARCHIVE*/); terror_cvar = 1; }
+    }
+    if (f_terror && terror_cvar && vueltas % 10 == 1) { float t = cvar("cof_terror"); if (t >= 0 && t <= 4) terror_nivel = t; }
+    if (f_terror) { HWND v = WindowFromDC(hdc); RECT rc; if (v && GetClientRect(v, &rc)) aplicar_terror(rc.right, rc.bottom); }
+#endif
     if (!sala_abierta && !nav_abierto) dibujar_halos(hdc);
     capa(hdc);   // primero: detecta la sala por colores exactos
+    { HWND v = WindowFromDC(hdc); RECT rc; if (v && GetClientRect(v, &rc)) dibujar_chat(hdc, rc.right, rc.bottom); }
+    revisar_pausa();
+    revisar_reconexion();
+    { HWND v = WindowFromDC(hdc); RECT rc; if (v && GetClientRect(v, &rc)) dibujar_reconexion(hdc, rc.right, rc.bottom); }
     modo_prueba(hdc);
     if (f_reui) { HWND v = WindowFromDC(hdc); RECT rc; if (v && GetClientRect(v, &rc)) aplicar_brillo(rc.right, rc.bottom); }
     return p_wglSwapBuffers(hdc);

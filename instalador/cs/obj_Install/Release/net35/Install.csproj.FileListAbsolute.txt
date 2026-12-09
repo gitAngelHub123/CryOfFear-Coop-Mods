@@ -1,0 +1,10 @@
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/out_Install/Install.exe.config
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/out_Install/Install.exe
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/out_Install/Install.pdb
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/obj_Install/Release/net35/Install.GeneratedMSBuildEditorConfig.editorconfig
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/obj_Install/Release/net35/Install.AssemblyInfoInputs.cache
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/obj_Install/Release/net35/Install.AssemblyInfo.cs
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/obj_Install/Release/net35/Install.csproj.CoreCompileInputs.cache
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/obj_Install/Release/net35/Install.sourcelink.json
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/obj_Install/Release/net35/Install.exe
+/home/angel/Proyectos/CryOfFear/CryOfFearMod/mods_publicar/github/instalador/cs/obj_Install/Release/net35/Install.pdb
